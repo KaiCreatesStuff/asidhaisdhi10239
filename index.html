@@ -18,20 +18,56 @@ justify-content:center;
 align-items:center;
 margin:0;
 overflow:hidden;
+transition:background 2.5s ease;
 }
 
-.sparkle{
+/* INTRO */
+
+#intro{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:#0b0014;
+color:white;
+display:flex;
+flex-direction:column;
+justify-content:center;
+align-items:center;
+z-index:200;
+animation:fadeOutIntro 2s ease forwards;
+animation-delay:2s;
+}
+
+#introText{
+font-size:22px;
+letter-spacing:3px;
+margin-bottom:20px;
+animation:glow 1.5s infinite alternate;
+}
+
+@keyframes glow{
+from{ text-shadow:0 0 5px #b8f2e6; }
+to{ text-shadow:0 0 20px #e0aaff; }
+}
+
+@keyframes fadeOutIntro{
+to{opacity:0;visibility:hidden;}
+}
+
+/* STARS */
+
+.star{
 position:absolute;
 width:4px;
 height:4px;
 background:white;
-animation:twinkle 3s infinite alternate;
+opacity:0.5;
+transition:opacity 3s;
 }
 
-@keyframes twinkle{
-0%{opacity:0.3}
-100%{opacity:1}
-}
+/* WINDOW */
 
 .window{
 width:760px;
@@ -75,8 +111,9 @@ cursor:pointer;
 100%{transform:scale(1)}
 }
 
+/* DIALOGUE */
+
 .dialogue{
-flex:1;
 border:4px solid black;
 background:#fffaf0;
 padding:22px;
@@ -84,11 +121,10 @@ font-size:14px;
 line-height:1.8;
 min-height:120px;
 width:420px;
+transition:opacity 0.6s;
 }
 
-.controls{
-margin-top:4px;
-}
+.controls{margin-top:4px;}
 
 button{
 font-family:'Press Start 2P';
@@ -96,20 +132,18 @@ border:3px solid black;
 background:#ffd6ff;
 padding:12px 22px;
 cursor:pointer;
+transition:0.2s;
 }
 
 button:hover{
 background:#cdb4db;
+transform:scale(1.05);
 }
 
-.yes{
-background:#b8f2e6;
-margin-right:20px;
-}
+.yes{background:#b8f2e6;margin-right:20px;}
+.no{background:#ffadad;}
 
-.no{
-background:#ffadad;
-}
+/* CURSOR SPARKLES */
 
 .cursorSparkle{
 position:absolute;
@@ -129,6 +163,8 @@ animation:fadeSparkle 0.7s linear forwards;
 100%{opacity:0;transform:scale(3)}
 }
 
+/* BOOK */
+
 #book{
 position:absolute;
 bottom:160px;
@@ -136,8 +172,13 @@ right:420px;
 width:70px;
 image-rendering:pixelated;
 display:none;
-animation:float 3s ease-in-out infinite;
+animation:float 3s ease-in-out infinite,bookGlow 2s infinite alternate;
 cursor:pointer;
+}
+
+@keyframes bookGlow{
+from{filter:drop-shadow(0 0 3px #e0aaff);}
+to{filter:drop-shadow(0 0 20px #b8f2e6);}
 }
 
 .nextIndicator{
@@ -151,14 +192,28 @@ margin-left:8px;
 100%{opacity:0}
 }
 
-#mimic{
-position:absolute;
-top:50%;
-left:50%;
-transform:translate(-50%,-50%);
-width:300px;
-display:none;
-z-index:100;
+/* MAGICAL TRANSITION */
+
+#transition{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:radial-gradient(circle,#e0aaff,#000);
+z-index:150;
+opacity:0;
+pointer-events:none;
+transition:opacity 1.6s ease;
+}
+
+/* GOLD SPARKLES */
+
+.gold{
+background:#ffd700;
+box-shadow:
+0 0 6px #ffd700,
+0 0 12px #ffe066;
 }
 
 </style>
@@ -167,7 +222,14 @@ z-index:100;
 
 <body>
 
-<audio id="bgm" src="bg.mp3" loop></audio> <audio id="dialogSound" src="dia.mp3"></audio>
+<div id="intro">
+<div id="introText">Spell Activated</div>
+<div>Loading Magic...</div>
+</div>
+
+<div id="transition"></div>
+
+<audio id="bgm" src="bg.mp3" loop></audio> <audio id="typingSound" src="dia.mp3" loop></audio>
 
 <div class="window">
 
@@ -190,62 +252,43 @@ Press Start.
 </div>
 
 <img id="book" src="book.png">
-<img id="mimic" src="mimic.gif">
 
 <script>
 
-/* GET NAME FROM URL */
-const params = new URLSearchParams(window.location.search)
-let herName = params.get("name")
+/* NAME */
 
-if(!herName || herName.trim()===""){
-herName = "you"
-}
-
-herName = decodeURIComponent(herName)
+const params=new URLSearchParams(window.location.search)
+let herName=params.get("name") || "you"
 
 /* AUDIO */
 
 let bgStarted=false
-let dialogSound=document.getElementById("dialogSound")
-dialogSound.volume=0.25
+let typingSound=document.getElementById("typingSound")
+typingSound.volume=0.15
 
-/* MIMIC EASTER EGG */
-
-let mimicClicks=0
-
-document.getElementById("frieren").onclick=function(){
-
-mimicClicks++
-
-if(mimicClicks>=5){
-
-document.getElementById("mimic").style.display="block"
-
-document.getElementById("dialogue").innerText=
-"Frieren tried to open the chest... It was a mimic."
-
-setTimeout(()=>{
-document.getElementById("mimic").style.display="none"
-mimicClicks=0
-},4000)
-
+function startTypingSound(){
+typingSound.currentTime=0
+typingSound.play().catch(()=>{})
 }
 
+function stopTypingSound(){
+typingSound.pause()
+typingSound.currentTime=0
 }
 
-/* BACKGROUND STARS */
+/* STARS */
 
-for(let i=0;i<30;i++){
+let stars=[]
+for(let i=0;i<60;i++){
 let s=document.createElement("div")
-s.className="sparkle"
+s.className="star"
 s.style.left=Math.random()*100+"vw"
 s.style.top=Math.random()*100+"vh"
-s.style.animationDelay=Math.random()*3+"s"
 document.body.appendChild(s)
+stars.push(s)
 }
 
-/* CURSOR SPARKLES */
+/* CURSOR */
 
 document.addEventListener("mousemove",function(e){
 
@@ -284,8 +327,6 @@ let story=[
 
 ]
 
-/* TYPEWRITER */
-
 function typeWriter(text){
 
 typing=true
@@ -293,16 +334,13 @@ let i=0
 let dialogue=document.getElementById("dialogue")
 dialogue.innerHTML=""
 
+startTypingSound()
+
 function type(){
 
 if(i<text.length){
 
 dialogue.innerHTML+=text.charAt(i)
-
-if(i%2===0){
-dialogSound.currentTime=0
-dialogSound.play()
-}
 
 i++
 setTimeout(type,22)
@@ -310,9 +348,8 @@ setTimeout(type,22)
 }else{
 
 dialogue.innerHTML+=` <span class="nextIndicator">▾</span>`
-dialogSound.pause()
-dialogSound.currentTime=0
 typing=false
+stopTypingSound()
 
 }
 
@@ -322,7 +359,7 @@ type()
 
 }
 
-/* NEXT BUTTON */
+/* NEXT */
 
 function next(){
 
@@ -355,17 +392,27 @@ document.getElementById("book").style.display="block"
 
 }
 
-/* FINAL QUESTION */
+/* BOOK */
 
 document.getElementById("book").onclick=function(){
 
+let t=document.getElementById("transition")
+
+t.style.opacity=1
+
+setTimeout(()=>{
+
+t.style.opacity=0
+
 document.getElementById("dialogue").innerText=
-herName + ", Would you give us a shot? No false promises, only consistent efforts. Let this be the official magical contract that if I ever break that promise, I'll pay a professional boxer to knock me out xD Seriously though, allow me the honor to show you how real men treat women, mi lady."
+herName + ", Would you give us a shot?"
 
 document.querySelector(".controls").innerHTML=`
 <button class="yes" onclick="yes()">Yes</button>
 <button class="no" onclick="no()">No</button>
 `
+
+},1600)
 
 }
 
@@ -373,16 +420,33 @@ document.querySelector(".controls").innerHTML=`
 
 function yes(){
 
-for(let i=0;i<20;i++){
-let burst=document.createElement("div")
-burst.className="cursorSparkle"
-burst.style.left=(window.innerWidth/2+Math.random()*200-100)+"px"
-burst.style.top=(window.innerHeight/2+Math.random()*200-100)+"px"
-document.body.appendChild(burst)
-setTimeout(()=>burst.remove(),800)
+for(let i=0;i<35;i++){
+
+let sparkle=document.createElement("div")
+sparkle.className="cursorSparkle gold"
+
+sparkle.style.left=(window.innerWidth/2+Math.random()*300-150)+"px"
+sparkle.style.top=(window.innerHeight/2+Math.random()*200-100)+"px"
+
+document.body.appendChild(sparkle)
+
+setTimeout(()=>sparkle.remove(),900)
+
 }
 
-document.getElementById("dialogue").innerText="New Quest Unlocked: Our Little Adventure"
+document.body.style.background="linear-gradient(#fff1c1,#ffddee)"
+
+document.getElementById("dialogue").style.opacity=0
+
+setTimeout(()=>{
+
+document.getElementById("dialogue").innerText=
+"Our Little Adventure Begins."
+
+document.getElementById("dialogue").style.opacity=1
+
+},600)
+
 document.querySelector(".controls").innerHTML=""
 
 }
@@ -391,10 +455,32 @@ document.querySelector(".controls").innerHTML=""
 
 function no(){
 
-document.getElementById("dialogue").innerText="That's okay. I'll wait until you're ready."
+document.body.style.background="linear-gradient(#1b1b2e,#000)"
+
+stars.forEach(s=>{
+s.style.opacity=1
+})
+
+document.getElementById("dialogue").style.opacity=0
+
+setTimeout(()=>{
+
+document.getElementById("dialogue").innerText=
+"That's okay. I'll wait until you're ready."
+
+document.getElementById("dialogue").style.opacity=1
+
+},600)
+
 document.querySelector(".controls").innerHTML=""
 
 }
+
+/* SPACEBAR */
+
+document.addEventListener("keydown",function(e){
+if(e.code==="Space") next()
+})
 
 </script>
 
